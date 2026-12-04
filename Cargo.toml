@@ -19,7 +19,7 @@ rand = "0.10"
 chrono = "0.4"
 fast_qr = { version = "0.14", features = ["svg"] }
 tower-http = { version = "0.7", features = ["trace", "compression-gzip", "limit"] }
-age = "0.12"
+age = "0.13"
 # Default-features off avoids the aws-lc-rs C crypto dependency (needs cmake in
 # the Docker build stage); ring + reqwest/rustls-no-provider keep everything
 # pure Rust. `build_store` installs the ring rustls crypto provider at startup.
