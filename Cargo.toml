@@ -21,19 +21,23 @@ fast_qr = { version = "0.14", features = ["svg"] }
 tower-http = { version = "0.7", features = ["trace", "compression-gzip", "limit"] }
 age = "0.13"
 # Default-features off avoids the aws-lc-rs C crypto dependency (needs cmake in
-# the Docker build stage); ring + reqwest/rustls-no-provider keep everything
-# pure Rust. `build_store` installs the ring rustls crypto provider at startup.
-object_store = { version = "0.14", default-features = false, features = ["aws-base", "reqwest", "ring"] }
+# the Docker build stage); reqwest/rustls-no-provider keeps everything pure
+# Rust. `build_store` installs the graviola rustls provider at startup.
+object_store = { version = "0.14", default-features = false, features = ["aws-base", "reqwest"] }
 # Direct reqwest dependency so TLS can be enabled without aws-lc-rs: features
 # unify with object_store's reqwest use, providing the TLS module it needs.
 reqwest = { version = "0.13", default-features = false, features = ["http2", "stream", "rustls-no-provider"] }
-# Crypto provider for reqwest's rustls-no-provider; ring keeps builds free of C deps.
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+# Pure-Rust crypto provider for reqwest's rustls-no-provider. graviola prefers
+# X25519MLKEM768, so the backup client negotiates a post-quantum hybrid without
+# a C toolchain. The provider is installed in `backup::store`.
+rustls = { version = "0.23", default-features = false, features = ["std", "tls12"] }
+graviola = "0.4"
+rustls-graviola = "0.4"
 
 [dev-dependencies]
 regex = "1"
 # Same reqwest major as the regular dependency to avoid duplicate rlib candidates
-# in test targets; rustls-no-provider keeps the ring-based TLS setup of the lib.
+# in test targets; rustls-no-provider keeps the provider installed by the lib.
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "form", "json", "cookies"] }
 
 [[test]]
