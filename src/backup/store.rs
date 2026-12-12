@@ -13,7 +13,10 @@ use crate::backup::{BackupError, Config};
 /// clients. The provider prefers X25519MLKEM768, so the backup client negotiates
 /// a post-quantum hybrid key exchange.
 pub fn init_rustls_crypto() {
-    if rustls_graviola::default_provider().install_default().is_ok() {
+    if rustls_graviola::default_provider()
+        .install_default()
+        .is_ok()
+    {
         tracing::info!("backup TLS provider: graviola (X25519MLKEM768 preferred)");
     }
 }
