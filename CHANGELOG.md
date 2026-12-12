@@ -3,6 +3,67 @@
 All notable changes to this project will be documented in this file.
 
 <!-- git-cliff: end of header -->
+## [0.6.1] - 2026-12-12
+
+### Added
+
+- Multiple persons per ownership period with display names
+- *(backup)* Use graviola for post-quantum TLS (#51)
+
+### Changed
+
+- *(deps)* Update rust crate rustls to v0.23.44 (#14)
+- *(deps)* Update rust crate reqwest to v0.13.5 (#15)
+- *(deps)* Update docker/setup-buildx-action digest to f87e599 (#17)
+- *(deps)* Update rust crate object_store to v0.14.2 (#18)
+- *(deps)* Update rust crate rand to v0.10.3 (#19)
+- *(deps)* Update rust crate tokio to v1.53.2 (#21)
+- *(deps)* Update actions/download-artifact digest to 9000827 (#22)
+- *(deps)* Update actions/upload-artifact digest to cf430e0 (#23)
+- *(deps)* Update rust to v1.99.0 (#20)
+- *(deps)* Update rust crate rustls to v0.23.46 (#25)
+- *(deps)* Update rust crate tokio to v1.53.3
+- *(deps)* Update rust to v1.99.1 (#26)
+- *(audit)* Ignore RUSTSEC-2026-0387 pending an age release (#30)
+- *(audit)* Link the RUSTSEC-2026-0387 ignore to a tracking issue (#32)
+- *(deps)* Update swatinem/rust-cache digest to d1527c8
+- *(deps)* Update docker/login-action digest to 81c6f93
+- *(deps)* Update rust crate tokio to v1.54.1
+- *(deps)* Update docker/login-action digest to 8aa5831 (#34)
+- *(deps)* Update softprops/action-gh-release digest to 8a0cd65 (#35)
+- *(audit)* Ignore RUSTSEC-2026-0459 until sqlx allows libsqlite3-sys 0.39
+- *(deps)* Update rust to v1.100.0
+- *(deps)* Update rust crate rand to v0.10.4 (#38)
+- *(deps)* Update rust crate regex to v1.13.2 (#39)
+- *(deps)* Update rust crate sqlx to v0.9.1 (#40)
+- *(deps)* Update rust to v1.100.1
+- *(deps)* Update softprops/action-gh-release digest to 88b7839
+- *(deps)* Update rust crate rustls to v0.23.47 (#46)
+- *(deps)* Update rust crate rand to v0.10.5
+- *(deps)* Update rust crate rustls to v0.23.48
+- *(deps)* Update rust crate serde to v1.0.230
+
+### Fixed
+
+- *(deps)* Update rust crate rand to 0.10 (#11)
+- *(deps)* Update rustls to 0.23.45 and bump docker action digests
+- Keep owner person rows on one line and stack them on mobile
+- Match the focus ring to the accent color and wrap the mobile topbar
+- *(deps)* Bump three crates flagged by new RustSec advisories
+- *(deps)* Update url and cookie for RustSec advisories (#42)
+- *(deps)* Update rust crate age to 0.13
+- *(renovate)* Notify on digest updates that cannot automerge (#47)
+
+### Other
+
+- Deploy via uhlig-it/infrastructure after a release
+- Configure Renovate to assign minor and major updates for review
+- Assign updates that require review to suhlig
+- Replace tmuxinator with smug
+- Fix project paths
+- Drop RUSTSEC-2026-0387 ignore after age 0.13
+- Drop RUSTSEC-2026-0459 ignore, move to libsqlite3-sys 0.40
+
 ## [0.6.0] - 2026-09-09
 
 ### Added
