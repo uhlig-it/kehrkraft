@@ -3,6 +3,29 @@
 All notable changes to this project will be documented in this file.
 
 <!-- git-cliff: end of header -->
+## [0.7.0] - 2026-12-31
+
+### Added
+
+- Wrap public PDF in site page with year navigation
+
+### Changed
+
+- *(deps)* Update softprops/action-gh-release digest to 76df9a0 (#52)
+- *(deps)* Update rust crate chrono to v0.4.46 (#53)
+- *(deps)* Update rust crate rustls to v0.23.49 (#54)
+- *(deps)* Update rust crate tokio to v1.54.2 (#55)
+- *(deps)* Update rust crate object_store to v0.14.3 (#56)
+- *(deps)* Update softprops/action-gh-release digest to b8fc24e (#58)
+- *(deps)* Update rust crate tokio to v1.55.0
+- *(deps)* Update softprops/action-gh-release digest to 4b16ca3 (#60)
+- *(deps)* Update rust to v1.101.0
+- *(deps)* Update rust crate tokio to v1.55.1 (#62)
+
+### Fixed
+
+- *(deps)* Update rust crate fast_qr to 0.15
+
 ## [0.6.1] - 2026-12-12
 
 ### Added
