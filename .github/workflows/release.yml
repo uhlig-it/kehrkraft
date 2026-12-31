@@ -54,6 +54,15 @@ jobs:
         with:
           path: artifacts
           merge-multiple: true
+      - name: Produce SHA-256 checksums
+        # Consumed by the deployment playbook to verify the downloaded asset;
+        # published alongside each tarball so deploys can derive both URLs
+        # from the release tag without a pin in the infrastructure repo.
+        run: |
+          cd artifacts
+          for f in *.tar.gz; do
+            sha256sum "$f" > "$f.sha256"
+          done
       - name: Extract changelog
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
@@ -73,11 +82,12 @@ jobs:
           fi
       - uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3
         with:
-          files: artifacts/*.tar.gz
+          files: artifacts/*.tar.gz artifacts/*.sha256
           body_path: release-notes.md
   deploy:
     needs: release
     uses: uhlig-it/infrastructure/.github/workflows/deploy.yml@main
     with:
       service: kehrkraft
+      release_tag: ${{ github.ref_name }}
     secrets: inherit
