@@ -256,6 +256,18 @@ a {
   color: var(--text-muted);
 }
 
+/* Embedded Kehrwoche PDF on the public plan page: fills the viewport below
+   the header/footer chrome, with a fallback minimum height. */
+.pdf-frame {
+  display: block;
+  width: 100%;
+  height: 80vh;
+  min-height: 480px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
 /* ---------- Cards ---------- */
 
 .card {

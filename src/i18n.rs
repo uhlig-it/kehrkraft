@@ -762,6 +762,30 @@ static MESSAGES: &[Entry] = &[
     // --- Demo banner ---
     ("demo.banner", "Demo-Modus", "Demo mode"),
 
+    // --- Public plan page (PDF wrapper) ---
+    (
+        "pdf.page_subtitle",
+        "Kehrwoche {0}",
+        "Kehrwoche schedule {0}",
+    ),
+    (
+        "pdf.previous_year",
+        "Vorheriges Jahr ({0})",
+        "Previous year ({0})",
+    ),
+    ("pdf.current_year", "{0} (aktuell)", "{0} (current)"),
+    ("pdf.next_year", "Nächstes Jahr ({0})", "Next year ({0})"),
+    (
+        "pdf.open",
+        "PDF in neuem Tab öffnen",
+        "Open PDF in new tab",
+    ),
+    (
+        "pdf.frame_title",
+        "Kehrwoche {0} (PDF)",
+        "Kehrwoche schedule {0} (PDF)",
+    ),
+
     // --- PDF (Typst poster) ---
     ("pdf.col_from", "von", "From"),
     ("pdf.col_to", "bis", "To"),

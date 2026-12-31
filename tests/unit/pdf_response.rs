@@ -95,6 +95,13 @@ async fn public_pdf_returns_valid_pdf() {
         cd.contains("inline"),
         "expected inline disposition, got {cd:?}"
     );
+    assert_eq!(
+        resp.headers()
+            .get("x-frame-options")
+            .and_then(|v| v.to_str().ok()),
+        Some("SAMEORIGIN"),
+        "the PDF must be embeddable by the same-origin plan page"
+    );
 
     let body = resp.bytes().await.expect("read body");
     assert!(!body.is_empty(), "expected non-empty PDF body");
@@ -133,6 +140,69 @@ async fn public_pdf_with_public_url_compiles_with_qr_code() {
         "expected PDF with QR code to compile, got {:?}",
         &body[..body.len().min(8)]
     );
+}
+
+#[tokio::test]
+async fn public_plan_page_wraps_pdf_with_year_navigation() {
+    let (base_url, pool) = start_app().await;
+    let plan = queries::create_building(&pool, "Test Plan", "", "Alice", "alice@example.com")
+        .await
+        .expect("create building");
+    let client = reqwest::Client::new();
+
+    let resp = client
+        .get(format!("{}/p/{}?year=2027", base_url, plan.secret_slug))
+        .send()
+        .await
+        .expect("fetch plan page");
+    assert_eq!(resp.status(), reqwest::StatusCode::OK);
+    assert!(
+        resp.headers()
+            .get(reqwest::header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .is_some_and(|ct| ct.starts_with("text/html")),
+        "expected an HTML page"
+    );
+    assert_eq!(
+        resp.headers()
+            .get("x-frame-options")
+            .and_then(|v| v.to_str().ok()),
+        Some("DENY"),
+        "the wrapper page itself must not be framed"
+    );
+    let body = resp.text().await.expect("read plan page body");
+    assert!(body.contains("Test Plan"), "building name shown");
+    assert!(body.contains("2027"), "requested year shown");
+    assert!(
+        body.contains("← 2026"),
+        "previous-year button, got {body:?}"
+    );
+    assert!(body.contains("2028 →"), "next-year button, got {body:?}");
+    assert!(
+        body.contains("/kehrwoche.pdf?year=2027"),
+        "embedded PDF points at the requested year"
+    );
+
+    // The current-year button is shown only when another year is displayed.
+    let current_year = chrono::Local::now().format("%Y").to_string();
+    let has_current_label = |html: &str| html.contains(" (aktuell)") || html.contains(" (current)");
+    assert_eq!(
+        has_current_label(&body),
+        current_year != "2027",
+        "current-year button visibility for 2027"
+    );
+
+    // Without a `year` parameter the page defaults to the current year and
+    // therefore hides the current-year button.
+    let resp = client
+        .get(format!("{}/p/{}", base_url, plan.secret_slug))
+        .send()
+        .await
+        .expect("fetch default plan page");
+    assert_eq!(resp.status(), reqwest::StatusCode::OK);
+    let body = resp.text().await.expect("read default plan page body");
+    assert!(body.contains(&format!("/kehrwoche.pdf?year={current_year}")));
+    assert!(!has_current_label(&body), "current year is already shown");
 }
 
 #[tokio::test]

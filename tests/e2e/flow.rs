@@ -260,8 +260,8 @@ async fn create_building_apartment_owner_tenancy_flow() {
         "building description on detail page"
     );
     assert!(
-        body.contains("/kehrwoche.pdf"),
-        "public PDF link on detail page"
+        body.contains("href=\"/p/"),
+        "public plan link on detail page"
     );
     assert!(
         body.contains("mailto:alice@example.com"),
@@ -2344,8 +2344,8 @@ async fn schedule_preview_shows_assignments_and_pdf_link() {
     assert!(body.contains("Anna Bewohnerin"), "assigned tenant in table");
     assert!(body.contains("Otto Eigentümer"), "assigned owner in table");
     assert!(
-        body.contains("/p/") && body.contains("/kehrwoche.pdf"),
-        "PDF link shown"
+        body.contains("href=\"/p/") && body.contains("/kehrwoche.ics"),
+        "public plan and iCal links shown"
     );
 }
 
@@ -2364,13 +2364,35 @@ async fn public_pdf_endpoint_returns_pdf() {
         .await
         .expect("fetch building detail");
     let html = detail.text().await.expect("building detail body");
-    let pdf_path = Regex::new(r#"href="(/p/[^"]+/kehrwoche\.pdf)""#)
+    let page_path = Regex::new(r#"href="(/p/[^"?#]+)""#)
         .expect("regex")
         .captures(&html)
         .expect("secret slug on building page")[1]
         .to_string();
 
-    // Public PDF: no authentication required.
+    // Public plan page: no authentication required, serves the site chrome
+    // with the PDF embedded.
+    let page = reqwest::Client::new()
+        .get(format!("{}{}", h.base_url, page_path))
+        .send()
+        .await
+        .expect("fetch public plan page");
+    assert_eq!(page.status(), StatusCode::OK);
+    assert!(
+        page.headers()
+            .get(reqwest::header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .is_some_and(|ct| ct.starts_with("text/html")),
+        "expected the wrapper page to be HTML"
+    );
+    let page_html = page.text().await.expect("read plan page body");
+    let pdf_path = Regex::new(r#"src="(/p/[^"]+/kehrwoche\.pdf\?year=\d+)""#)
+        .expect("iframe regex")
+        .captures(&page_html)
+        .expect("embedded PDF iframe on plan page")[1]
+        .to_string();
+
+    // Public PDF: still available directly for embedding/printing.
     let pdf = reqwest::Client::new()
         .get(format!("{}{}", h.base_url, pdf_path))
         .send()
@@ -2924,13 +2946,31 @@ async fn demo_mode_disables_auth_and_shows_banner() {
         .await
         .expect("fetch building detail");
     assert_eq!(detail.status(), StatusCode::OK);
+    let detail_body = detail.text().await.expect("detail body");
     assert!(
-        detail
+        detail_body.contains("Demo-Modus"),
+        "demo banner should appear on the building detail page"
+    );
+
+    // ...and on the public plan page, which extends the same base layout.
+    let page_path = Regex::new(r#"href="(/p/[^"?#]+)""#)
+        .expect("regex")
+        .captures(&detail_body)
+        .expect("public plan link on detail page")[1]
+        .to_string();
+    let public_page = client
+        .get(format!("{}{}", h.base_url, page_path))
+        .send()
+        .await
+        .expect("fetch public plan page");
+    assert_eq!(public_page.status(), StatusCode::OK);
+    assert!(
+        public_page
             .text()
             .await
-            .expect("detail body")
-            .contains("Demo-Modus"),
-        "demo banner should appear on the building detail page"
+            .expect("public plan page body")
+            .contains(r#"<body><div class="demo-banner">Demo-Modus</div>"#),
+        "demo banner should appear at the top of the public plan page"
     );
 }
 

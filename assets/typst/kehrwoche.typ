@@ -4,8 +4,9 @@
 // of the document flow), the year's weeks split into two balanced columns,
 // and a QR band at the bottom with QR codes for the PDF itself and the iCal
 // feed (rendered only when a public URL is configured; otherwise a reserved
-// box stands in for each). Rows from the previous/next year that only exist
-// to balance the columns are greyed out and marked `info`.
+// box stands in for each). Rows from the previous/next year are greyed out
+// and marked `info`: they show the rotation continues across the year
+// boundary (and keep the columns balanced).
 //
 // The wrapper (see pdf.rs) writes logo.svg / qr.svg / qr_ical.svg next to
 // this file and passes the left/right row arrays plus the absolute PDF and

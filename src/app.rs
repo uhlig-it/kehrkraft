@@ -235,13 +235,22 @@ async fn require_basic_auth(
 
 /// Basic security headers on every response.
 async fn security_headers(req: Request<Body>, next: Next) -> Response {
+    // The public plan page embeds the PDF in a same-origin iframe, so the
+    // PDF must allow same-origin framing; every other response stays DENY.
+    let frame_option = if req.uri().path().ends_with("/kehrwoche.pdf") {
+        "SAMEORIGIN"
+    } else {
+        "DENY"
+    };
     let mut res = next.run(req).await;
     res.headers_mut().insert(
         header::X_CONTENT_TYPE_OPTIONS,
         HeaderValue::from_static("nosniff"),
     );
-    res.headers_mut()
-        .insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
+    res.headers_mut().insert(
+        header::X_FRAME_OPTIONS,
+        HeaderValue::from_static(frame_option),
+    );
     res.headers_mut().insert(
         header::REFERRER_POLICY,
         HeaderValue::from_static("strict-origin-when-cross-origin"),
@@ -513,6 +522,7 @@ pub fn build_router(
         .route("/language/{lang}", get(language_switch));
 
     let public_router = Router::new()
+        .route("/p/{secret_slug}", get(pdf::public_pdf_page))
         .route("/p/{secret_slug}/kehrwoche.pdf", get(pdf::public_pdf))
         .route("/p/{secret_slug}/kehrwoche.ics", get(ical::public_ical))
         .route_layer(middleware::from_fn(rate_limit));
@@ -526,6 +536,14 @@ pub fn build_router(
             (admin_user, admin_pass),
             require_basic_auth,
         ))
+    };
+
+    // The public plan page is a full HTML page too, so the demo banner applies
+    // there as well; the PDF/iCal responses pass through untouched.
+    let public_router = if demo_mode {
+        public_router.route_layer(middleware::from_fn(demo_banner))
+    } else {
+        public_router
     };
 
     Router::new()

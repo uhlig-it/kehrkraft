@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block title %}Kehrkraft: {{ building_name }} – Kehrwoche {{ year }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{{ building_name }}</h1>
+    <p class="subtitle">{{ ui.t1("pdf.page_subtitle", &year_str) }}</p>
+  </div>
+  <div class="page-header-actions">
+    <a class="btn btn-secondary" href="/p/{{ secret_slug }}?year={{ prev_year }}"
+       aria-label="{{ ui.t1("pdf.previous_year", &prev_year_str) }}">← {{ prev_year }}</a>
+    {% if show_current %}
+    <a class="btn btn-primary" href="/p/{{ secret_slug }}">{{ ui.t1("pdf.current_year", &current_year_str) }}</a>
+    {% endif %}
+    <a class="btn btn-secondary" href="/p/{{ secret_slug }}?year={{ next_year }}"
+       aria-label="{{ ui.t1("pdf.next_year", &next_year_str) }}">{{ next_year }} →</a>
+  </div>
+</div>
+
+<section class="card">
+  <div class="card-header">
+    <h2>{{ ui.t1("pdf.page_subtitle", &year_str) }}</h2>
+    <div class="card-header-actions">
+      <a class="btn btn-secondary btn-sm" href="/p/{{ secret_slug }}/kehrwoche.pdf?year={{ year }}" target="_blank" rel="noopener">{{ ui.t("pdf.open") }}</a>
+    </div>
+  </div>
+  <iframe class="pdf-frame" src="/p/{{ secret_slug }}/kehrwoche.pdf?year={{ year }}"
+          title="{{ ui.t1("pdf.frame_title", &year_str) }}"></iframe>
+</section>
+{% endblock %}

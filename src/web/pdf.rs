@@ -1,12 +1,14 @@
+use askama::Template;
 use axum::{
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{header, HeaderValue, StatusCode},
-    response::IntoResponse,
+    response::{IntoResponse, Response},
 };
 use chrono::{Datelike, Local};
 use fast_qr::convert::svg::SvgBuilder;
 use fast_qr::qr::QRBuilder;
 use rand::Rng;
+use serde::Deserialize;
 use std::path::PathBuf;
 use tokio::process::Command;
 use tokio::{
@@ -68,26 +70,23 @@ fn rows_source(year: i32, rows: &[&WeekAssignment], ui: Ui) -> String {
 
 /// Split a year's schedule into two equally sized columns.
 ///
-/// The current year is split as evenly as possible. Years with an odd number
-/// of ISO weeks (53-week years) cannot be split exactly, so — mirroring the
-/// reference Kehrwoche.ods layout — the last week of the previous year is shown
-/// greyed out at the top of the left column and the first two weeks of the
-/// next year at the bottom of the right column, making both columns the same
-/// length.
+/// Both columns always start/end with greyed reference rows from the
+/// neighbouring years so tenants can verify that the rotation continues: the
+/// last week of the previous year sits at the top of the left column, and the
+/// first week(s) of the next year at the bottom of the right column. For a
+/// 53-week year two next-year rows are needed to make both columns the same
+/// length (mirroring the reference Kehrwoche.ods layout); for a 52-week year
+/// one suffices.
 fn balanced_columns<'a>(
     prev: &'a [WeekAssignment],
     current: &'a [WeekAssignment],
     next: &'a [WeekAssignment],
 ) -> (Vec<&'a WeekAssignment>, Vec<&'a WeekAssignment>) {
     let n = current.len();
-    if n.is_multiple_of(2) {
-        let (left, right) = current.split_at(n / 2);
-        return (left.iter().collect(), right.iter().collect());
-    }
-
-    // Total rows become n + 3 (one grey previous-year row, two grey
-    // next-year rows); both columns end up with the same row count.
-    let rows_per_column = (n + 3) / 2;
+    // One grey previous-year row always; enough grey next-year rows to keep
+    // the total row count even so both columns have the same length.
+    let next_grey = if n.is_multiple_of(2) { 1 } else { 2 };
+    let rows_per_column = (n + 1 + next_grey) / 2;
     let left_current = rows_per_column - 1;
 
     let mut left = Vec::with_capacity(rows_per_column);
@@ -99,16 +98,38 @@ fn balanced_columns<'a>(
 
     let mut right = Vec::with_capacity(rows_per_column);
     right.extend(current[left_current..].iter());
-    right.extend(next[..2].iter());
+    right.extend(next[..next_grey].iter());
 
     (left, right)
 }
 
+/// Query parameters accepted by the public PDF endpoint.
+#[derive(Debug, Deserialize)]
+pub struct PdfQuery {
+    /// Calendar year to render; defaults to the current year when omitted.
+    pub year: Option<i32>,
+}
+
+/// Resolve the requested PDF year. Omitted falls back to the current year;
+/// an out-of-range value is rejected so the template never gets a nonsense
+/// year (which would make the schedule computation fail or format oddly).
+fn resolve_year(requested: Option<i32>) -> Result<i32, &'static str> {
+    match requested {
+        None => Ok(Local::now().year()),
+        Some(year) if (1970..=9999).contains(&year) => Ok(year),
+        Some(_) => Err("Invalid year"),
+    }
+}
+
 /// Absolute link for the QR code on the PDF; empty when no public URL is
 /// configured (the template then renders a placeholder instead of a QR code).
-fn pdf_url_for(public_url: Option<&str>, secret_slug: &str) -> String {
+/// The link carries the rendered year so a printed sheet always points at its
+/// own schedule, even when generated ahead of the calendar year. It targets
+/// the public HTML page (with the site header, footer and year navigation),
+/// which embeds the PDF itself.
+fn pdf_url_for(public_url: Option<&str>, secret_slug: &str, year: i32) -> String {
     public_url
-        .map(|base| format!("{}/p/{}/kehrwoche.pdf", base, secret_slug))
+        .map(|base| format!("{}/p/{}?year={}", base, secret_slug, year))
         .unwrap_or_default()
 }
 
@@ -120,8 +141,74 @@ fn ical_url_for(public_url: Option<&str>, secret_slug: &str) -> String {
         .unwrap_or_default()
 }
 
+/// Askama template for the public plan page: the site chrome around an
+/// embedded PDF, plus year navigation.
+#[derive(Template)]
+#[template(path = "public/kehrwoche.html")]
+struct PublicPdfPageTemplate {
+    building_name: String,
+    secret_slug: String,
+    year: i32,
+    year_str: String,
+    prev_year: i32,
+    prev_year_str: String,
+    next_year: i32,
+    next_year_str: String,
+    current_year_str: String,
+    show_current: bool,
+    ui: Ui,
+}
+
+fn render<T: Template>(t: T) -> Response {
+    match t.render() {
+        Ok(html) => axum::response::Html(html).into_response(),
+        Err(err) => {
+            tracing::error!(%err, "template render failed");
+            (StatusCode::INTERNAL_SERVER_ERROR, "Template render error").into_response()
+        }
+    }
+}
+
+/// Public plan page: the PDF wrapped in the usual site header and footer,
+/// with buttons to the previous, current (when not already shown) and next
+/// year. The `.pdf` endpoint stays untouched for embedding and direct
+/// printing/downloading.
+pub async fn public_pdf_page(
+    Path(secret_slug): Path<String>,
+    Query(query): Query<PdfQuery>,
+    State(pool): State<Db>,
+    ui: Ui,
+) -> impl IntoResponse {
+    let building = match queries::get_building_by_slug(&pool, &secret_slug).await {
+        Ok(Some(b)) => b,
+        Ok(None) => return (StatusCode::NOT_FOUND, "Building not found").into_response(),
+        Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, "Database error").into_response(),
+    };
+
+    let year = match resolve_year(query.year) {
+        Ok(year) => year,
+        Err(msg) => return (StatusCode::BAD_REQUEST, msg).into_response(),
+    };
+    let current_year = Local::now().year();
+    let template = PublicPdfPageTemplate {
+        building_name: building.name,
+        secret_slug: building.secret_slug,
+        year,
+        year_str: year.to_string(),
+        prev_year: year - 1,
+        prev_year_str: (year - 1).to_string(),
+        next_year: year + 1,
+        next_year_str: (year + 1).to_string(),
+        current_year_str: current_year.to_string(),
+        show_current: year != current_year,
+        ui,
+    };
+    render(template)
+}
+
 pub async fn public_pdf(
     Path(secret_slug): Path<String>,
+    Query(query): Query<PdfQuery>,
     State(pool): State<Db>,
     State(public_url): State<Option<String>>,
     ui: Ui,
@@ -133,9 +220,13 @@ pub async fn public_pdf(
         Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, "Database error").into_response(),
     };
 
-    // Compute the schedules surrounding the current year: the neighboring
-    // years provide the grey informational rows that balance the columns.
-    let year = Local::now().year();
+    // Compute the schedules surrounding the requested year: the neighboring
+    // years provide the grey reference rows that show the rotation continues
+    // across the year boundary and balance the columns.
+    let year = match resolve_year(query.year) {
+        Ok(year) => year,
+        Err(msg) => return (StatusCode::BAD_REQUEST, msg).into_response(),
+    };
     let schedule = match scheduler::schedule_for_year(&building.id, year, &pool).await {
         Ok(s) => s,
         Err(_) => {
@@ -171,7 +262,7 @@ pub async fn public_pdf(
 
     // Absolute links for the QR codes; empty when no public URL is
     // configured, in which case the template renders placeholders instead.
-    let mut pdf_url = pdf_url_for(public_url.as_deref(), &secret_slug);
+    let mut pdf_url = pdf_url_for(public_url.as_deref(), &secret_slug, year);
     let mut ical_url = ical_url_for(public_url.as_deref(), &secret_slug);
 
     // Prepare a per-request temp directory
@@ -432,21 +523,31 @@ mod tests {
         (1..=52).map(|w| week(2027, w)).collect()
     }
 
+    fn y2028() -> Vec<WeekAssignment> {
+        (1..=52).map(|w| week(2028, w)).collect()
+    }
+
     #[test]
-    fn even_year_splits_exactly_in_half() {
-        let current: Vec<WeekAssignment> = (1..=52).map(|w| week(2026, w)).collect();
-        let prev = y2025();
-        let next = y2027();
+    fn even_year_balances_with_grey_reference_rows() {
+        let current = y2027(); // 52 weeks
+        let prev = y2026(); // 53 weeks, last is week 53
+        let next = y2028();
         let (left, right) = balanced_columns(&prev, &current, &next);
 
-        assert_eq!(left.len(), 26);
-        assert_eq!(right.len(), 26);
-        assert_eq!(left[0].iso_week, 1);
-        assert_eq!(left[25].iso_week, 26);
+        // Both columns have the same number of rows: one grey row on each
+        // side, 26 current weeks each way.
+        assert_eq!(left.len(), 27);
+        assert_eq!(right.len(), 27);
+
+        assert_eq!(left[0].iso_week, 53);
+        assert_eq!(left[0].year, 2026);
+        assert_eq!(left[1].iso_week, 1);
+        assert_eq!(left[1].year, 2027);
+        assert_eq!(left[26].iso_week, 26);
         assert_eq!(right[0].iso_week, 27);
         assert_eq!(right[25].iso_week, 52);
-        // No cross-year padding rows.
-        assert!(left.iter().chain(&right).all(|w| w.year == 2026));
+        assert_eq!(right[26].iso_week, 1);
+        assert_eq!(right[26].year, 2028);
     }
 
     #[test]
@@ -515,10 +616,18 @@ mod tests {
     #[test]
     fn pdf_url_is_built_from_public_url_and_slug() {
         assert_eq!(
-            pdf_url_for(Some("https://kehrkraft.uhlig.it"), "abc_123"),
-            "https://kehrkraft.uhlig.it/p/abc_123/kehrwoche.pdf"
+            pdf_url_for(Some("https://kehrkraft.uhlig.it"), "abc_123", 2027),
+            "https://kehrkraft.uhlig.it/p/abc_123?year=2027"
         );
-        assert_eq!(pdf_url_for(None, "abc_123"), "");
+        assert_eq!(pdf_url_for(None, "abc_123", 2027), "");
+    }
+
+    #[test]
+    fn resolve_year_defaults_and_validates() {
+        assert_eq!(resolve_year(None), Ok(Local::now().year()));
+        assert_eq!(resolve_year(Some(2027)), Ok(2027));
+        assert_eq!(resolve_year(Some(1969)), Err("Invalid year"));
+        assert_eq!(resolve_year(Some(10000)), Err("Invalid year"));
     }
 
     #[test]
