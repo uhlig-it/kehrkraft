@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 
 <!-- git-cliff: end of header -->
+## [0.7.1] - 2027-01-01
+
+### Fixed
+
+- Open public PDF link in the same window
+- Drop duplicated person name from breadcrumb
+
+### Other
+
+- Publish release checksums and pass the release tag to deploy
+
 ## [0.7.0] - 2026-12-31
 
 ### Added
