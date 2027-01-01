@@ -82,7 +82,13 @@ jobs:
           fi
       - uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3
         with:
-          files: artifacts/*.tar.gz artifacts/*.sha256
+          # One glob per line: the action splits `files` on newlines, so
+          # patterns separated by spaces are read as one pattern and match
+          # nothing - the release would then be published without assets and
+          # the deploy job's download would 404.
+          files: |
+            artifacts/*.tar.gz
+            artifacts/*.sha256
           body_path: release-notes.md
   deploy:
     needs: release
