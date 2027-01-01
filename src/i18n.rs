@@ -147,6 +147,13 @@ impl Ui {
     pub fn t3(&self, key: &'static str, a: &str, b: &str, c: &str) -> String {
         msgf(self.lang, key, &[a, b, c])
     }
+
+    /// Build identity for the HTML footer: version plus short commit SHA
+    /// ("v0.7.1 (abc1234)"). Both are compile-time constants, so the footer
+    /// names the binary that is actually serving the page.
+    pub fn version_line(&self) -> String {
+        self.t2("footer.version", crate::VERSION, crate::GIT_SHA)
+    }
 }
 
 /// One catalog entry: stable key, German text, English text. The German
@@ -166,6 +173,11 @@ static MESSAGES: &[Entry] = &[
         "footer.tagline",
         "Kehrkraft · Kehrwoche-Rotationsplan",
         "Kehrkraft · Kehrwoche rotation schedule",
+    ),
+    (
+        "footer.version",
+        "v{0} ({1})",
+        "v{0} ({1})",
     ),
 
     // --- Shared bits of the forms and tables ---
@@ -801,8 +813,8 @@ static MESSAGES: &[Entry] = &[
     ),
     (
         "pdf.footer_created",
-        "Erstellt mit Kehrkraft v{0}",
-        "Created with Kehrkraft v{0}",
+        "Erstellt mit Kehrkraft v{0} ({1})",
+        "Created with Kehrkraft v{0} ({1})",
     ),
     ("pdf.footer_as_of", "Stand: {0}", "As of {0}"),
 

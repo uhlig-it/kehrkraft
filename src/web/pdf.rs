@@ -333,9 +333,12 @@ pub async fn public_pdf(
     let building_name_escaped = escape_typst_str(&building.name);
     let left_rows_src = rows_source(year, &left_rows, ui);
     let right_rows_src = rows_source(year, &right_rows, ui);
-    // Version of the running binary, baked in at compile time from Cargo.toml
-    let version = env!("CARGO_PKG_VERSION");
-    let footer_created = i18n::msgf(ui.lang, "pdf.footer_created", &[version]);
+    // Version and commit of the running binary, baked in at compile time
+    let footer_created = i18n::msgf(
+        ui.lang,
+        "pdf.footer_created",
+        &[crate::VERSION, crate::GIT_SHA],
+    );
     let updated = Local::now().format(i18n::date_format(ui.lang)).to_string();
     let footer_as_of = i18n::msgf(ui.lang, "pdf.footer_as_of", &[&updated]);
     let col_from = i18n::msg(ui.lang, "pdf.col_from");

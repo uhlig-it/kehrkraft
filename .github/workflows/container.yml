@@ -51,6 +51,8 @@ jobs:
           context: .
           platforms: ${{ matrix.platform }}
           push: true
+          build-args: |
+            KEHRKRAFT_GIT_SHA=${{ github.sha }}
           tags: ${{ env.IMAGE }}:${{ env.PLATFORM_SLUG }}
           cache-from: type=gha,scope=${{ env.PLATFORM_SLUG }}
           cache-to: type=gha,mode=max,scope=${{ env.PLATFORM_SLUG }}

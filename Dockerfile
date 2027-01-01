@@ -11,6 +11,10 @@ RUN cargo build --release
 
 # Build actual binary
 COPY . .
+# Commit the image is built from; build.rs bakes it into the binary (the build
+# context excludes .git, so it cannot be read from the checkout).
+ARG KEHRKRAFT_GIT_SHA=unknown
+ENV KEHRKRAFT_GIT_SHA=${KEHRKRAFT_GIT_SHA}
 RUN cargo build --release
 
 # Download the prebuilt Typst CLI (static musl binary, runs on glibc too).
