@@ -2311,6 +2311,15 @@ async fn schedule_preview_shows_assignments_and_pdf_link() {
     );
 
     // Owner sells, rents out, and is represented by the tenant from February.
+    // The ownership has to tile onto the 2025 period `create_apartment`
+    // closes, so it starts 2026-01-01. The tenancy starts February 1st of the
+    // *current* year: the schedule page renders the running year, and the
+    // owner must still hold January there whenever the test runs.
+    let year = {
+        use chrono::{Datelike, Local};
+        Local::now().date_naive().year()
+    };
+    let tenant_start = format!("{year}-02-01");
     basic_auth(client.post(format!("{apt_url}/ownerships")))
         .form(&[
             ("name", "Otto Eigentümer"),
@@ -2324,7 +2333,7 @@ async fn schedule_preview_shows_assignments_and_pdf_link() {
         .form(&[
             ("name", "Anna Bewohnerin"),
             ("email", "anna@example.com"),
-            ("start_date", "2026-02-01"),
+            ("start_date", tenant_start.as_str()),
         ])
         .send()
         .await
