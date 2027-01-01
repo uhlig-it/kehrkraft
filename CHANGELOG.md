@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 
 <!-- git-cliff: end of header -->
+## [0.8.0] - 2027-01-01
+
+### Added
+
+- Show version and commit SHA in HTML and PDF footers
+
+### Changed
+
+- Anchor schedule preview dates to the current year
+
 ## [0.7.1] - 2027-01-01
 
 ### Fixed
