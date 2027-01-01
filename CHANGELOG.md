@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 
 <!-- git-cliff: end of header -->
+## [0.8.1] - 2027-01-01
+
+### Other
+
+- Put release asset globs on separate lines so they match
+
 ## [0.8.0] - 2027-01-01
 
 ### Added
